@@ -70,5 +70,9 @@
   "not_live": "This output shows no animated wallpaper",
   "no_favorites": "No favorites yet",
   "favorites_save_failed": "Could not save the favorites",
-  "favorites_unreadable": "The favorites file cannot be read; it was kept aside"
+  "favorites_unreadable": "The favorites file cannot be read; it was kept aside",
+  "search_all": "Search all",
+  "show_all": "Show all",
+  "all_rated": "Everything here is rated",
+  "favorite_hint": "Middle-click: favorite · Scroll: switch favorites"
 }

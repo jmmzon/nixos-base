@@ -3,8 +3,8 @@
 -- at `-- @include live-favorites`).
 --
 -- The service owns the data (favorites.json in the plugin data dir) and
--- publishes it under noctalia.state "favorites"; the panel only reads that and
--- sends changes as noctalia.state "favoriteCommand". The table:
+-- publishes it under noctalia.state "favorites"; the panel and the bar widget
+-- only read that and send changes as noctalia.state "favoriteCommand". The table:
 --   { version = 1, defaultSpeed = 0.5?, items = { [path] = { favorite = true?,
 --     speed = 0.2?, rating = 1..5? } } }
 -- A path is "sequoia:" or "shader:<spec>". Entries of shaders that are missing
@@ -14,6 +14,7 @@ local LiveFavorites = {}
 
 LiveFavorites.STATE_KEY = "favorites"
 LiveFavorites.COMMAND_KEY = "favoriteCommand"
+LiveFavorites.VIEW_KEY = "favoriteView" -- asks an open panel for a view: { view, nonce }
 LiveFavorites.MAX_RATING = 5
 local SPEED_EPSILON = 1e-4 -- settings are stored as 32-bit floats
 
@@ -183,14 +184,15 @@ function LiveFavorites.list(data, available)
   return paths
 end
 
--- The favorite after `current` (the first one when it is not a favorite).
-function LiveFavorites.nextOf(paths, current)
+-- The favorite `step` (1 or -1) away from `current`, wrapping around; from a
+-- wallpaper that is no favorite, the first one (the last one backwards).
+function LiveFavorites.stepOf(paths, current, step)
   for i, path in ipairs(paths) do
     if path == current then
-      return paths[i % #paths + 1]
+      return paths[(i - 1 + step) % #paths + 1]
     end
   end
-  return paths[1]
+  return step < 0 and paths[#paths] or paths[1]
 end
 
 -- A random favorite other than `current` when there is a choice.
@@ -205,6 +207,15 @@ function LiveFavorites.randomOf(paths, current, random)
     return paths[1]
   end
   return choices[random(1, #choices)]
+end
+
+local nonce = 0
+
+-- Sends a value over noctalia.state; the nonce makes a repeated one a new value.
+function LiveFavorites.send(key, value)
+  nonce += 1
+  value.nonce = `{noctalia.nowMs()}-{nonce}`
+  noctalia.state.set(key, value)
 end
 
 -- Where Noctalia looks for shaders, in its order; also the configured ones.

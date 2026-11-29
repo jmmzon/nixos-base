@@ -7,8 +7,9 @@
 -- wallpapers, [wallpaper.shader] paused), set <path> (a live wallpaper on every
 -- output, e.g. "set shader:kde/Shaders/1993" or "set sequoia:"); for the
 -- favorites: favorite [output] (toggle the current wallpaper's heart), rate <0-5>
--- [output], next-favorite [output|all], random-favorite [output|all]. Without an
--- output they act on the focused one. It also
+-- [output], next-favorite, previous-favorite and random-favorite [output|all].
+-- Without an output they act on the focused one. "favorites" opens the picker on
+-- them. It also
 -- publishes the wallpaper paths for the panel (state key "paths") and applies a
 -- value typed into the panel's speed box once typing pauses (state key
 -- "speedPending"; the panel has no timers), and erebor-modes' state (state key
@@ -246,24 +247,58 @@ local function available(path)
   return searchShader(path:sub(8))
 end
 
--- Commands from the panel: { action, path, connector?, rating?, nonce }.
-noctalia.state.watch(LiveFavorites.COMMAND_KEY, function(_)
-  local command = noctalia.state.get(LiveFavorites.COMMAND_KEY)
-  if type(command) ~= "table" or not LiveFavorites.isLive(command.path) or EreborModes.holding(MODE_ITEMS) ~= nil then
+local function ipcError(key)
+  noctalia.notifyError(noctalia.tr("title"), noctalia.tr(key))
+end
+
+local function toggleWithOsd(path)
+  if not LiveFavorites.isLive(path) then
+    ipcError("not_live")
     return
   end
-  if command.action == "show" then
-    showWallpaper(command.path, type(command.connector) == "string" and command.connector or nil)
+  local on = toggleFavorite(path)
+  noctalia.osd.show(on and "heart-filled" or "heart", noctalia.tr(on and "favorite_added" or "favorite_removed"))
+end
+
+-- `step`: 1 next, -1 previous, 0 random. `connector` nil: every output, going
+-- from what `from` shows.
+local function stepFavorite(step, connector, from)
+  local paths = LiveFavorites.list(data, available)
+  if #paths == 0 then
+    ipcError("no_favorites")
+    return
+  end
+  local current = noctalia.wallpaperPath(from)
+  local path = step == 0 and LiveFavorites.randomOf(paths, current, math.random)
+    or LiveFavorites.stepOf(paths, current, step)
+  if path == current and connector ~= nil then
+    return -- the only favorite, already shown
+  end
+  showWallpaper(path, connector)
+end
+
+-- Commands from the panel and the bar widget: { action, path?, connector?,
+-- rating?, step?, nonce }.
+noctalia.state.watch(LiveFavorites.COMMAND_KEY, function(_)
+  local command = noctalia.state.get(LiveFavorites.COMMAND_KEY)
+  if type(command) ~= "table" or EreborModes.holding(MODE_ITEMS) ~= nil then
+    return
+  end
+  local connector = type(command.connector) == "string" and command.connector or nil
+  if command.action == "step" and connector ~= nil then
+    stepFavorite(command.step == -1 and -1 or 1, connector, connector)
+  elseif command.action == "toggle-shown" and connector ~= nil then
+    toggleWithOsd(noctalia.wallpaperPath(connector))
+  elseif not LiveFavorites.isLive(command.path) then
+    return
+  elseif command.action == "show" then
+    showWallpaper(command.path, connector)
   elseif command.action == "favorite" then
     toggleFavorite(command.path)
   elseif command.action == "rate" and LiveFavorites.setRating(data, command.path, tonumber(command.rating) or -1) then
     saveFavorites()
   end
 end)
-
-local function ipcError(key)
-  noctalia.notifyError(noctalia.tr("title"), noctalia.tr(key))
-end
 
 -- The output an IPC event names, else the focused one, else the first.
 local function ipcOutput(name)
@@ -280,6 +315,8 @@ local function ipcOutput(name)
   return outputs[1] ~= nil and outputs[1].name or nil
 end
 
+local STEPS = { ["next-favorite"] = 1, ["previous-favorite"] = -1, ["random-favorite"] = 0 }
+
 local function onFavoriteIpc(event, payload)
   local words = {}
   for word in tostring(payload or ""):gmatch("%S+") do
@@ -293,34 +330,23 @@ local function onFavoriteIpc(event, payload)
       return
     end
   end
-  local all = words[1] == "all" and (event == "next-favorite" or event == "random-favorite")
+  local all = words[1] == "all" and STEPS[event] ~= nil
   local connector = ipcOutput(not all and words[1] or nil)
   if connector == nil then
     ipcError("no_output")
     return
   end
   local current = noctalia.wallpaperPath(connector)
-  if event == "favorite" or event == "rate" then
-    if not LiveFavorites.isLive(current) then
-      ipcError("not_live")
-    elseif event == "favorite" then
-      local on = toggleFavorite(current)
-      noctalia.osd.show(on and "heart-filled" or "heart", noctalia.tr(on and "favorite_added" or "favorite_removed"))
-    else
-      LiveFavorites.setRating(data, current, rating)
-      saveFavorites()
-      noctalia.osd.show(rating > 0 and "star-filled" or "star", `{rating} / {LiveFavorites.MAX_RATING}`)
-    end
-    return
+  if event == "favorite" then
+    toggleWithOsd(current)
+  elseif STEPS[event] ~= nil then
+    stepFavorite(STEPS[event], not all and connector or nil, connector)
+  elseif not LiveFavorites.isLive(current) then
+    ipcError("not_live")
+  elseif LiveFavorites.setRating(data, current, rating) then
+    saveFavorites()
+    noctalia.osd.show(rating > 0 and "star-filled" or "star", `{rating} / {LiveFavorites.MAX_RATING}`)
   end
-  local paths = LiveFavorites.list(data, available)
-  if #paths == 0 then
-    ipcError("no_favorites")
-    return
-  end
-  local path = event == "next-favorite" and LiveFavorites.nextOf(paths, current)
-    or LiveFavorites.randomOf(paths, current, math.random)
-  showWallpaper(path, not all and connector or nil)
 end
 
 loadFavorites()
@@ -364,11 +390,15 @@ end
 
 noctalia.setUpdateInterval(500)
 
-local FAVORITE_EVENTS = { favorite = true, rate = true, ["next-favorite"] = true, ["random-favorite"] = true }
+local FAVORITE_EVENTS = { favorite = true, rate = true, ["next-favorite"] = true, ["previous-favorite"] = true, ["random-favorite"] = true }
 
 function onIpc(event, payload)
   if event == "toggle" or event == "open" then
     noctalia.togglePanel(PANEL)
+  elseif event == "favorites" then
+    -- panel-open, not a toggle: an open picker switches its view instead of closing.
+    LiveFavorites.send(LiveFavorites.VIEW_KEY, { view = "favorites" })
+    noctalia.runAsync({ "noctalia", "msg", "panel-open", PANEL })
   elseif (event == "resume" or event == "toggle-pause" or FAVORITE_EVENTS[event]) and EreborModes.holding(MODE_ITEMS) ~= nil then
     -- A mode (power-saver) holds the animation; leaving it resumes it.
     noctalia.notifyError(noctalia.tr("title"), noctalia.tr("held_by_mode"))

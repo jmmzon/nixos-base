@@ -18,8 +18,9 @@
 -- here (remembered in the plugin data dir). Pause freezes shader wallpapers
 -- ([wallpaper.shader] paused) or, for Sequoia, switches its desktop motion.
 -- Hearts and stars are kept by the service (live_favorites.luau); a tile click
--- goes through it too, since a favorite brings its own speed. The filter and sort
+-- goes through it too, since a favorite brings its own speed. The view and sort
 -- are applied when chosen or on opening, so a tile does not vanish as it is rated.
+-- Each opening starts on the favorites when there are any.
 -- While power-saver (erebor-modes) holds the animation, a card from the shared
 -- erebor-modes component replaces the picker, with buttons to leave the mode.
 
@@ -49,9 +50,9 @@ local selectedConnectorName = "" -- empty = all outputs
 local FILTERS = { "all", "favorites", "unrated" }
 local SORTS = { "name", "rating" }
 local filterIndex = 0
+local searchBox = 1 -- a new key empties the box, which keeps its own text
 local sortIndex = 0
 local favorites = LiveFavorites.normalize(nil)
-local commandNonce = 0
 local showSettings = false
 local previous = {} -- connector -> image wallpaper before a live one
 local thumbJobRunning = false
@@ -262,9 +263,7 @@ local function readFavorites()
 end
 
 local function sendCommand(command)
-  commandNonce += 1
-  command.nonce = `{noctalia.nowMs()}-{commandNonce}` -- a repeated command is a new value
-  noctalia.state.set(LiveFavorites.COMMAND_KEY, command)
+  LiveFavorites.send(LiveFavorites.COMMAND_KEY, command)
 end
 
 local function applyFilter()
@@ -300,6 +299,28 @@ local function applyFilter()
     end)
   end
   page = math.min(page, math.max(1, math.ceil(#filtered / PAGE_SIZE)))
+end
+
+local function favoriteCount()
+  local count = 0
+  for _, item in ipairs(items) do
+    if LiveFavorites.isFavorite(favorites, item.path) then
+      count += 1
+    end
+  end
+  return count
+end
+
+-- Switches to a view (FILTERS); `clear` also drops the search and category.
+local function setView(name, clear)
+  filterIndex = (table.find(FILTERS, name) or 1) - 1
+  page = 1
+  if clear then
+    query = ""
+    searchBox += 1
+    categoryIndex = 0
+  end
+  applyFilter()
 end
 
 local function loadItems()
@@ -646,7 +667,19 @@ local function itemGrid()
     return ui.label({ text = tr("no_patch"), color = "error" })
   end
   if #filtered == 0 then
-    return ui.label({ text = #items == 0 and tr("empty") or tr("no_match"), color = "on_surface_variant" })
+    local filter = FILTERS[filterIndex + 1]
+    if #items == 0 or filter == "all" then
+      return ui.label({ text = #items == 0 and tr("empty") or tr("no_match"), color = "on_surface_variant" })
+    end
+    local searching = query ~= "" or categoryIndex > 0
+    local text = "no_match"
+    if not searching then
+      text = filter == "favorites" and "no_favorites" or "all_rated"
+    end
+    return ui.column({ gap = 10, align = "start" }, {
+      ui.label({ text = tr(text), color = "on_surface_variant" }),
+      ui.button({ text = tr(searching and "search_all" or "show_all"), variant = "outline", onClick = "onShowAll" }),
+    })
   end
   local first, last = pageRange()
   local rows, row = {}, {}
@@ -661,6 +694,21 @@ local function itemGrid()
     end
   end
   return ui.column({ gap = 12, align = "stretch" }, rows)
+end
+
+local function viewButton(name, labelKey, count)
+  local selected = FILTERS[filterIndex + 1] == name
+  return ui.button({
+    key = "view-" .. name,
+    text = tr(labelKey) .. (count ~= nil and ` {count}` or ""),
+    glyph = name == "favorites" and "heart-filled" or nil,
+    variant = selected and "default" or "ghost",
+    selected = selected,
+    onClick = function()
+      setView(name, false)
+      render()
+    end,
+  })
 end
 
 local function pauseRuleIndex()
@@ -866,21 +914,17 @@ render = function()
   local body = {
     ui.row({ align = "center", justify = "space_between", gap = 8 }, header),
     ui.row({ gap = 8, align = "center" }, {
-      ui.input({ key = "search", value = query, placeholder = tr("search"), onChange = "onSearch", flexGrow = 1 }),
+      ui.input({ key = "search-" .. searchBox, value = query, placeholder = tr("search"), onChange = "onSearch", flexGrow = 1 }),
       ui.select({
         key = "category",
         options = categoryOptions(),
         selectedIndex = categoryIndex,
         onChange = "onCategoryChange",
-        width = 180,
+        width = 160,
       }),
-      ui.select({
-        key = "filter",
-        options = { tr("filter_all"), tr("filter_favorites"), tr("filter_unrated") },
-        selectedIndex = filterIndex,
-        onChange = "onFilterChange",
-        width = 130,
-      }),
+      viewButton("all", "filter_all"),
+      viewButton("favorites", "filter_favorites", favoriteCount()),
+      viewButton("unrated", "filter_unrated"),
       ui.select({
         key = "sort",
         options = { tr("sort_name"), tr("sort_rating") },
@@ -959,8 +1003,11 @@ function onOpen(_context)
   if loadedAtMs == nil or now - loadedAtMs > RELOAD_AFTER_MS then
     loadItems()
     loadedAtMs = now
+  end
+  if favoriteCount() > 0 then
+    setView("favorites", true)
   else
-    applyFilter()
+    setView("all", false)
   end
   render()
 end
@@ -983,10 +1030,8 @@ function onCategoryChange(index, _label)
   render()
 end
 
-function onFilterChange(index, _label)
-  filterIndex = tonumber(index) or 0
-  page = 1
-  applyFilter()
+function onShowAll()
+  setView("all", false)
   render()
 end
 
@@ -1067,6 +1112,14 @@ end
 noctalia.state.watch("paths", function(_)
   loadPrevious() -- the service just remembered an image, perhaps
   render()
+end)
+
+noctalia.state.watch(LiveFavorites.VIEW_KEY, function(_)
+  local wanted = noctalia.state.get(LiveFavorites.VIEW_KEY)
+  if type(wanted) == "table" and table.find(FILTERS, wanted.view) ~= nil then
+    setView(wanted.view, true)
+    render()
+  end
 end)
 
 noctalia.state.watch(LiveFavorites.STATE_KEY, function(_)
