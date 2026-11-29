@@ -2,7 +2,7 @@
 -- @include erebor-modes
 -- Ambilight (my.ambilight, WLED + HyperHDR): a click switches the LEDs with
 -- ambilight-toggle, the same steps as the dashboard's buttons; scrolling changes
--- the brightness (5-100 %, ignored while off). The glyph is lit
+-- the brightness (5-100 %, shown beside the glyph; ignored while off). The glyph is lit
 -- when on and dimmed when off. Hidden while WLED does not answer or the
 -- command is missing (machines without ambilight). The tooltip says when
 -- power-saver (erebor-modes, state from the modes service) has dimmed it.
@@ -18,6 +18,7 @@ local sending = false
 local function render()
   barWidget.setVisible(state ~= nil)
   barWidget.setGlyph("bulb")
+  barWidget.setText(state == "on" and level ~= nil and (level .. "%") or "")
   local dimmed = EreborModes.holding({ "ambilight" })
   local note = dimmed ~= nil and ("\nDimmed by " .. dimmed.label .. " until you leave it") or ""
   if state == "on" then
@@ -89,19 +90,14 @@ function onScroll(axis, steps, _startsGesture)
   sendScroll()
 end
 
-function onHover(hovered)
-  if hovered then
-    pollLevel()
-  end
-end
-
--- Polls so the glyph follows the dashboard too.
+-- Polls so the glyph and the level follow the dashboard and the command too.
 local ticks = 0
 function update()
   ticks = ticks + 1
   if ticks >= 12 and not busy then -- update() runs every 250 ms: poll every 3 s
     ticks = 0
     poll()
+    pollLevel()
   end
 end
 
