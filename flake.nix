@@ -7,7 +7,7 @@
   inputs = {
     # The dashboard (jmmzon/erebor-dashboard), pinned to a commit.
     dashboard = {
-      url = "github:jmmzon/erebor-dashboard/c03fbd9fc35f34d5d54b9482f216a96ea5ec29a6";
+      url = "github:jmmzon/erebor-dashboard/0a54d3a9468a942f340023ac4d5dbb83dd437750";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     moonshine = {

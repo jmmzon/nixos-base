@@ -62,17 +62,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795773039,
-        "narHash": "sha256-1r/RiBD1BWoxMmNKZynyxorRw8as8QJFgwBbrx59UBA=",
+        "lastModified": 1795988366,
+        "narHash": "sha256-Vu+flI/WV1e8HBI3f+TSnNIgTerZy4cuCNUetZogmYs=",
         "owner": "jmmzon",
         "repo": "erebor-dashboard",
-        "rev": "c03fbd9fc35f34d5d54b9482f216a96ea5ec29a6",
+        "rev": "0a54d3a9468a942f340023ac4d5dbb83dd437750",
         "type": "github"
       },
       "original": {
         "owner": "jmmzon",
         "repo": "erebor-dashboard",
-        "rev": "c03fbd9fc35f34d5d54b9482f216a96ea5ec29a6",
+        "rev": "0a54d3a9468a942f340023ac4d5dbb83dd437750",
         "type": "github"
       }
     },
