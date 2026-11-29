@@ -7,6 +7,9 @@
 # open it (a right-click on the widget stops or restarts the animation); so does the [[service]]'s IPC (see service.luau), which also
 # pauses and resumes shader wallpapers for keybinds.
 #
+# Hearts, 1-5 star ratings and a speed per favorite are kept by the service in
+# the plugin data dir (_shared/live_favorites.luau).
+#
 # Previews: library shaders are rendered once by `noctalia-shader-thumbnail`
 # (part of the patched Noctalia) into ~/.cache/noctalia/shader-thumbnails;
 # Sequoia uses its latest still frame.
@@ -16,7 +19,7 @@
 
 id = "janzon/live-wallpaper"
 name = "Live Wallpapers"
-version = "1.0.0"
+version = "1.1.0"
 plugin_api = 51
 author = "janzon"
 license = "MIT"
@@ -24,7 +27,16 @@ tags = ["wallpaper", "animated", "shader"]
 icon = "sparkles"
 description = "Pick, pause and tune Sequoia and Shadertoy-style shader wallpapers."
 
+# The output whose shader decides the speed; empty = the first one showing a shader.
+[[setting]]
+key = "speed_output"
+type = "string"
+label_key = "settings.speed_output.label"
+description_key = "settings.speed_output.description"
+default = ""
+
 # IPC for keybinds: noctalia msg plugin janzon/live-wallpaper:service all toggle|pause|resume|toggle-pause|set <path>
+# and favorite|rate <0-5>|next-favorite|random-favorite [output] (see service.luau)
 [[service]]
 id = "service"
 entry = "service.luau"

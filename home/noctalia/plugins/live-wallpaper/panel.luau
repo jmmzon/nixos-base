@@ -1,5 +1,6 @@
 --!nonstrict
 -- @include erebor-modes
+-- @include live-favorites
 -- Live wallpaper picker: the Sequoia scene and "shader:" wallpapers.
 --
 -- Shaders come from the same directories Noctalia searches: the
@@ -16,6 +17,9 @@
 -- Stop puts back the image wallpaper an output had before a live one was set
 -- here (remembered in the plugin data dir). Pause freezes shader wallpapers
 -- ([wallpaper.shader] paused) or, for Sequoia, switches its desktop motion.
+-- Hearts and stars are kept by the service (live_favorites.luau); a tile click
+-- goes through it too, since a favorite brings its own speed. The filter and sort
+-- are applied when chosen or on opening, so a tile does not vanish as it is rated.
 -- While power-saver (erebor-modes) holds the animation, a card from the shared
 -- erebor-modes component replaces the picker, with buttons to leave the mode.
 
@@ -42,6 +46,12 @@ local categories = {}
 local categoryIndex = 0 -- 0 = all
 local outputsList = {}
 local selectedConnectorName = "" -- empty = all outputs
+local FILTERS = { "all", "favorites", "unrated" }
+local SORTS = { "name", "rating" }
+local filterIndex = 0
+local sortIndex = 0
+local favorites = LiveFavorites.normalize(nil)
+local commandNonce = 0
 local showSettings = false
 local previous = {} -- connector -> image wallpaper before a live one
 local thumbJobRunning = false
@@ -87,30 +97,7 @@ local function previousFile()
   return noctalia.pluginDataDir() .. "/previous.json"
 end
 
-local function searchDirs()
-  local dirs, seen = {}, {}
-  local function add(dir)
-    if type(dir) == "string" and dir ~= "" and not seen[dir] then
-      seen[dir] = true
-      table.insert(dirs, dir)
-    end
-  end
-  local configured = noctalia.getSetting("wallpaper.shader.directories")
-  if type(configured) == "table" then
-    for _, dir in ipairs(configured) do
-      add(noctalia.expandPath(dir))
-    end
-  end
-  add(xdg("XDG_DATA_HOME", ".local/share") .. "/noctalia/shaders")
-  local dataDirs = noctalia.getenv("XDG_DATA_DIRS")
-  if type(dataDirs) ~= "string" or dataDirs == "" then
-    dataDirs = "/usr/local/share:/usr/share"
-  end
-  for entry in dataDirs:gmatch("[^:]+") do
-    add(entry .. "/noctalia/shaders")
-  end
-  return dirs, configured
-end
+local searchDirs = LiveFavorites.searchDirs
 
 -- ── Live wallpaper state ───────────────────────────────────────────────────
 
@@ -270,8 +257,19 @@ local function addLoose(seen, dir, name)
   })
 end
 
+local function readFavorites()
+  favorites = LiveFavorites.normalize(noctalia.state.get(LiveFavorites.STATE_KEY))
+end
+
+local function sendCommand(command)
+  commandNonce += 1
+  command.nonce = `{noctalia.nowMs()}-{commandNonce}` -- a repeated command is a new value
+  noctalia.state.set(LiveFavorites.COMMAND_KEY, command)
+end
+
 local function applyFilter()
   filtered = {}
+  local filter = FILTERS[filterIndex + 1]
   local needle = query:lower()
   local wanted = categoryIndex > 0 and categories[categoryIndex] or nil
   for _, item in ipairs(items) do
@@ -280,9 +278,26 @@ local function applyFilter()
       or item.name:lower():find(needle, 1, true) ~= nil
       or item.category:lower():find(needle, 1, true) ~= nil
       or (item.author ~= "" and item.author:lower():find(needle, 1, true) ~= nil)
-    if categoryOk and textOk then
+    local filterOk = filter == "all"
+      or (filter == "favorites" and LiveFavorites.isFavorite(favorites, item.path))
+      or (filter == "unrated" and LiveFavorites.rating(favorites, item.path) == 0)
+    if categoryOk and textOk and filterOk then
       table.insert(filtered, item)
     end
+  end
+  if SORTS[sortIndex + 1] == "rating" then
+    -- `items` is in name order; its position breaks ties (table.sort is not stable).
+    local position = {}
+    for i, item in ipairs(filtered) do
+      position[item] = i
+    end
+    table.sort(filtered, function(a, b)
+      local left, right = LiveFavorites.rating(favorites, a.path), LiveFavorites.rating(favorites, b.path)
+      if left ~= right then
+        return left > right
+      end
+      return position[a] < position[b]
+    end)
   end
   page = math.min(page, math.max(1, math.ceil(#filtered / PAGE_SIZE)))
 end
@@ -514,23 +529,68 @@ local function badges(item)
   return list
 end
 
+local function onFavorite(path)
+  sendCommand({ action = "favorite", path = path })
+end
+
+local function heart(path)
+  local on = LiveFavorites.isFavorite(favorites, path)
+  return ui.row({
+    key = "heart",
+    paddingH = 3,
+    paddingV = 2,
+    tooltip = tr(on and "favorite_remove" or "favorite_add"),
+    onClick = function()
+      onFavorite(path)
+    end,
+  }, {
+    ui.glyph({ name = on and "heart-filled" or "heart", size = 15, color = on and "primary" or "on_surface_variant" }),
+  })
+end
+
+-- Clicking the current rating clears it.
+local function stars(path)
+  local rating = LiveFavorites.rating(favorites, path)
+  local list = {}
+  for value = 1, LiveFavorites.MAX_RATING do
+    local on = value <= rating
+    table.insert(list, ui.row({
+      key = "star" .. value,
+      paddingH = 2,
+      paddingV = 2,
+      tooltip = value == rating and tr("rate_clear") or string.format(tr("rate_tooltip"), value),
+      onClick = function()
+        sendCommand({
+          action = "rate",
+          path = path,
+          rating = value == LiveFavorites.rating(favorites, path) and 0 or value,
+        })
+      end,
+    }, {
+      ui.glyph({ name = on and "star-filled" or "star", size = 14, color = on and "primary" or "on_surface_variant" }),
+    }))
+  end
+  return ui.row({ gap = 0, align = "center" }, list)
+end
+
+-- The wallpaper the top heart is for: the chosen output's, else the focused one's.
+local function currentPath()
+  local connector = selectedConnectorName
+  if connector == "" then
+    connector = noctalia.focusedOutputName() or (outputsList[1] ~= nil and outputsList[1].name) or ""
+  end
+  return connector ~= "" and noctalia.wallpaperPath(connector) or nil
+end
+
 local function itemTile(item)
   local frameWidth, frameHeight = tileSize()
   local selected = isCurrent(item)
   local onClick = function()
-    for _, connector in ipairs(targetConnectors()) do
-      local current = noctalia.wallpaperPath(connector)
-      if type(current) == "string" and current ~= "" and not isLive(current) then
-        previous[connector] = current
-      end
-    end
-    savePrevious()
-    if selectedConnectorName == "" then
-      noctalia.setWallpaper(item.path)
-    else
-      noctalia.setWallpaper(selectedConnectorName, item.path)
-    end
-    render()
+    sendCommand({
+      action = "show",
+      path = item.path,
+      connector = selectedConnectorName ~= "" and selectedConnectorName or nil,
+    })
   end
   local tooltip = item.name .. " · " .. item.category .. (item.author ~= "" and (" · " .. item.author) or "")
   local preview = item.preview
@@ -577,6 +637,7 @@ local function itemTile(item)
   return ui.column({ gap = 4, key = item.path, flexGrow = 1, align = "stretch" }, {
     frame,
     ui.row({ gap = 4, align = "center" }, caption),
+    ui.row({ align = "center" }, { stars(item.path), ui.spacer({ flexGrow = 1 }), heart(item.path) }),
   })
 end
 
@@ -778,6 +839,8 @@ render = function()
   end
   refreshOutputs()
   local liveKind = selectionLiveKind()
+  local current = currentPath()
+  local currentFavorite = LiveFavorites.isFavorite(favorites, current)
   local shaderPaused = noctalia.getSetting("wallpaper.shader.paused") == true
   local sequoiaStill = noctalia.getSetting("wallpaper.sequoia.desktop_motion") == "still"
   local paused = (liveKind == "shader" and shaderPaused) or (liveKind == "sequoia" and sequoiaStill)
@@ -809,7 +872,21 @@ render = function()
         options = categoryOptions(),
         selectedIndex = categoryIndex,
         onChange = "onCategoryChange",
-        width = 220,
+        width = 180,
+      }),
+      ui.select({
+        key = "filter",
+        options = { tr("filter_all"), tr("filter_favorites"), tr("filter_unrated") },
+        selectedIndex = filterIndex,
+        onChange = "onFilterChange",
+        width = 130,
+      }),
+      ui.select({
+        key = "sort",
+        options = { tr("sort_name"), tr("sort_rating") },
+        selectedIndex = sortIndex,
+        onChange = "onSortChange",
+        width = 130,
       }),
     }),
     ui.row({ gap = 8, align = "center" }, {
@@ -820,6 +897,15 @@ render = function()
         selectedIndex = selectedOutputIndex(),
         onChange = "onOutputChange",
         flexGrow = 1,
+      }),
+      ui.button({
+        key = "favorite-current",
+        glyph = currentFavorite and "heart-filled" or "heart",
+        variant = "outline",
+        selected = currentFavorite,
+        tooltip = tr(currentFavorite and "favorite_remove_current" or "favorite_add_current"),
+        onClick = "onFavoriteCurrent",
+        enabled = isLive(current),
       }),
       ui.button({
         text = liveKind == "sequoia" and (sequoiaStill and tr("sequoia_animated") or tr("sequoia_still"))
@@ -866,6 +952,7 @@ function onOpen(_context)
   backgroundThumbs = true
   thumbNames = nil -- the cache may have been cleared or filled meanwhile
   loadPrevious()
+  readFavorites()
   refreshOutputs()
   -- Reading every library is the costly part of opening: reuse the list for a minute.
   local now = noctalia.nowMs()
@@ -896,6 +983,27 @@ function onCategoryChange(index, _label)
   render()
 end
 
+function onFilterChange(index, _label)
+  filterIndex = tonumber(index) or 0
+  page = 1
+  applyFilter()
+  render()
+end
+
+function onSortChange(index, _label)
+  sortIndex = tonumber(index) or 0
+  page = 1
+  applyFilter()
+  render()
+end
+
+function onFavoriteCurrent()
+  local path = currentPath()
+  if isLive(path) then
+    onFavorite(path)
+  end
+end
+
 function onOutputChange(index, label)
   if tonumber(index) == 0 then
     selectedConnectorName = ""
@@ -917,6 +1025,7 @@ function onTogglePause()
 end
 
 function onStop()
+  loadPrevious() -- the service adds to it
   for _, connector in ipairs(targetConnectors()) do
     local image = previous[connector]
     if image ~= nil and isLive(noctalia.wallpaperPath(connector)) then
@@ -956,6 +1065,12 @@ end
 -- a signature here (a tile click lands a moment after its callback, and other
 -- tools change wallpapers too).
 noctalia.state.watch("paths", function(_)
+  loadPrevious() -- the service just remembered an image, perhaps
+  render()
+end)
+
+noctalia.state.watch(LiveFavorites.STATE_KEY, function(_)
+  readFavorites()
   render()
 end)
 

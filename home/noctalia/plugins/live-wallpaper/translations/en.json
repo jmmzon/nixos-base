@@ -39,6 +39,10 @@
   "settings": {
     "glyph": {
       "label": "Icon"
+    },
+    "speed_output": {
+      "label": "Speed output",
+      "description": "The output whose shader decides the speed (Noctalia has one for all). Empty: the first output showing a shader."
     }
   },
   "setting_speed_sequoia": "Speed (Sequoia)",
@@ -47,5 +51,24 @@
   "right_click_resume": "Right-click to animate again",
   "held_what": "Animated wallpapers",
   "held_tooltip": "Paused by %s. Click for details",
-  "held_by_mode": "Paused by power saver: switch to balanced to animate again"
+  "held_by_mode": "Paused by power saver: switch to balanced to animate again",
+  "filter_all": "All",
+  "filter_favorites": "Favorites",
+  "filter_unrated": "Unrated",
+  "sort_name": "By name",
+  "sort_rating": "By rating",
+  "favorite_add": "Add to favorites",
+  "favorite_remove": "Remove from favorites",
+  "favorite_add_current": "Add the current wallpaper to favorites",
+  "favorite_remove_current": "Remove the current wallpaper from favorites",
+  "favorite_added": "Added to favorites",
+  "favorite_removed": "Removed from favorites",
+  "rate_tooltip": "Rate %d of 5",
+  "rate_clear": "Clear the rating",
+  "rate_usage": "rate needs a number from 0 to 5",
+  "no_output": "No such output",
+  "not_live": "This output shows no animated wallpaper",
+  "no_favorites": "No favorites yet",
+  "favorites_save_failed": "Could not save the favorites",
+  "favorites_unreadable": "The favorites file cannot be read; it was kept aside"
 }
