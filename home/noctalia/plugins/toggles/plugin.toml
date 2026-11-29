@@ -10,7 +10,7 @@ author = "janzon"
 license = "MIT"
 tags = ["bar"]
 icon = "toggle-right"
-description = "Stateful toggles: bar pinning, headphone EQ, HDR, ambilight, the desktop mode and reduce transparency."
+description = "Stateful toggles: bar pinning, HDR, ambilight, the desktop mode and reduce transparency."
 
 # Default bar: pinned or smart auto-hide (noctalia-bar-autohide).
 [[widget]]
@@ -27,32 +27,6 @@ entry = "hdr.luau"
 [[widget]]
 id = "ambilight"
 entry = "ambilight.luau"
-
-# Headphone EQ (my.headphoneEq): default output is a preset's EQ sink or the
-# plain DAC. The service polls `headphone-eq status`; the tile and bar widget
-# open the panel (preset picker) and toggle on right-click.
-[[service]]
-id = "headphone-eq-state"
-entry = "headphone_eq_service.luau"
-
-[[widget]]
-id = "headphone-eq"
-entry = "headphone_eq_widget.luau"
-
-# Entry ids are unique across kinds, so the tile has its own.
-[[shortcut]]
-id = "headphone-eq-tile"
-entry = "headphone_eq_shortcut.luau"
-
-[[panel]]
-id = "eq"
-entry = "headphone_eq_panel.luau"
-width = 300
-height = "content"
-max_height = 240
-placement = "attached"
-position = "auto"
-open_near_click = true
 
 # Desktop mode (erebor-modes, SYS-122): the service publishes its state; the
 # widget is a leaf while power-saver is on (hidden otherwise) and opens the

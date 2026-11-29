@@ -19,7 +19,6 @@ in
       boot-timing
       bluetooth
       erebor-modes
-      headphone-eq
       mac-approval
       approval
       control-daemon

@@ -93,7 +93,7 @@ order = [ "default", "stats" ]
         enabled = true
         fill = "surface_container"
         id = "g7"
-        members = [ "headphone-eq", "volume" ]
+        members = [ "volume" ]
         opacity = 1.0
         padding = 6.0
         radius = 8.0
@@ -897,9 +897,6 @@ type = "felipeartur/ai-usagebar:bar"
 
 [widget.bar-pin]
 type = "janzon/toggles:bar-pin"
-
-[widget.headphone-eq]
-type = "janzon/toggles:headphone-eq"
 
 [widget.hdr]
 type = "janzon/toggles:hdr"

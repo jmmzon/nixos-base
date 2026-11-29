@@ -43,7 +43,7 @@ Optional features, all off by default:
 - Security keys: YubiKey touch notifications, lock on unplug, and approving
   sudo from a Mac or from a phone passkey (over KDE Connect).
 - Hardware: NVIDIA, Looking Glass for a Windows VM, xremap key remapping,
-  HyperHDR ambient lighting, a PipeWire headphone EQ.
+  HyperHDR ambient lighting.
 - Web services behind Caddy on subdomains of `my.network.domain` (optionally
   with a wildcard certificate over OVH DNS): Jellyfin, Nextcloud, Syncthing,
   qBittorrent (optionally only through Proton VPN), Ollama with Open WebUI
