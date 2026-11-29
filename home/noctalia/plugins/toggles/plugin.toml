@@ -22,7 +22,8 @@ entry = "bar_pin.luau"
 id = "hdr"
 entry = "hdr.luau"
 
-# Ambilight (my.ambilight): lit when on, dimmed when off; click toggles.
+# Ambilight (my.ambilight): lit when on, dimmed when off; click toggles, scroll
+# changes the brightness.
 [[widget]]
 id = "ambilight"
 entry = "ambilight.luau"

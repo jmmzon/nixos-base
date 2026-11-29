@@ -1,7 +1,8 @@
 --!nonstrict
 -- @include erebor-modes
 -- Ambilight (my.ambilight, WLED + HyperHDR): a click switches the LEDs with
--- ambilight-toggle, the same steps as the dashboard's buttons. The glyph is lit
+-- ambilight-toggle, the same steps as the dashboard's buttons; scrolling changes
+-- the brightness (5-100 %, ignored while off). The glyph is lit
 -- when on and dimmed when off. Hidden while WLED does not answer or the
 -- command is missing (machines without ambilight). The tooltip says when
 -- power-saver (erebor-modes, state from the modes service) has dimmed it.
@@ -9,6 +10,10 @@
 local CMD = "ambilight-toggle"
 local state = nil -- "on", "off" or nil (unknown)
 local busy = false
+local STEP = 5 -- percent per wheel notch
+local level = nil -- brightness in percent, nil until known
+local pending = 0 -- percent scrolled and not sent yet
+local sending = false
 
 local function render()
   barWidget.setVisible(state ~= nil)
@@ -17,7 +22,8 @@ local function render()
   local note = dimmed ~= nil and ("\nDimmed by " .. dimmed.label .. " until you leave it") or ""
   if state == "on" then
     barWidget.setGlyphColor("primary")
-    barWidget.setTooltip("Ambilight on — click to turn off" .. note)
+    local now = level ~= nil and (" at " .. level .. "%") or ""
+    barWidget.setTooltip("Ambilight on" .. now .. " — click to turn off, scroll to dim" .. note)
   else
     barWidget.setGlyphColor("on_surface_variant")
     barWidget.setTooltip("Ambilight off — click to turn on" .. note)
@@ -34,6 +40,59 @@ local function poll()
     end
     render()
   end)
+end
+
+local function readLevel(result)
+  if type(result) ~= "table" or result.exitCode ~= 0 then
+    return nil
+  end
+  return tonumber(noctalia.string.trim(tostring(result.stdout)))
+end
+
+local function pollLevel()
+  noctalia.runAsync({ CMD, "brightness" }, function(result)
+    if not sending then
+      level = readLevel(result) or level
+      render()
+    end
+  end)
+end
+
+-- One command at a time; notches scrolled meanwhile go out together in the next.
+local function sendScroll()
+  if sending or pending == 0 then
+    return
+  end
+  sending = true
+  local delta = pending
+  pending = 0
+  noctalia.runAsync({ CMD, "brightness", (delta > 0 and "+" or "-") .. math.min(math.abs(delta), 100) }, function(result)
+    sending = false
+    local new = readLevel(result)
+    if new == nil then
+      pending = 0 -- HyperHDR does not answer; the poll hides or dims the button
+      poll()
+      return
+    end
+    level = new
+    noctalia.osd.show("bulb", level .. "%", { progress = level / 100 })
+    render()
+    sendScroll()
+  end)
+end
+
+function onScroll(axis, steps, _startsGesture)
+  if axis ~= "vertical" or state ~= "on" or busy then
+    return
+  end
+  pending = pending - math.floor(steps) * STEP -- positive steps scroll down
+  sendScroll()
+end
+
+function onHover(hovered)
+  if hovered then
+    pollLevel()
+  end
 end
 
 -- Polls so the glyph follows the dashboard too.
@@ -67,3 +126,4 @@ end
 
 render()
 poll()
+pollLevel()
