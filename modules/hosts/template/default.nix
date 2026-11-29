@@ -46,7 +46,7 @@ in
         # ambilight = {
         #   enable = true;
         #   musicSink = "alsa_output.…";
-        #   wledUrl = "http://192.168.1.x";
+        #   wledUrl = "http://192.168.1.x"; # or serial.productId = "…" for a USB controller
         # };
         # yubikey = { enable = true; lockOnRemoval = true; };
         # sequoiaWallpaper = { enable = true; }; # needs ~/.local/share/sequoia/sequoia.scene

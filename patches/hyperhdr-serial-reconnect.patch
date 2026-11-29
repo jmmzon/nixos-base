@@ -1,0 +1,60 @@
+--- a/include/led-drivers/LedDevice.h
++++ b/include/led-drivers/LedDevice.h
+@@ -126,6 +126,8 @@
+ 	bool _isDeviceReady;
+ 	bool _isOn;
+ 	bool _isDeviceInError;
++	// Switched off on request: pending reconnects must not switch it on.
++	bool _disableRequested = false;
+ 
+ 	bool	_antiFlickeringFilter;
+ 	int		_maxRetry;
+--- a/sources/led-drivers/LedDevice.cpp
++++ b/sources/led-drivers/LedDevice.cpp
+@@ -259,6 +259,7 @@
+ {
+ 	if (!_signalTerminate)
+ 	{
++		_disableRequested = false;
+ 		_pauseRetryTimer = -1;
+ 		stopRetryTimer();
+ 
+@@ -322,6 +323,9 @@
+ void LedDevice::disable()
+ {
+ 	Debug(_log, "Disable the device");	
++	_disableRequested = true;
++	_pauseRetryTimer = -1;
++	stopRetryTimer();
+ 	disableDevice(true);
+ }
+ 
+--- a/sources/led-drivers/serial/ProviderSerial.cpp
++++ b/sources/led-drivers/serial/ProviderSerial.cpp
+@@ -317,7 +317,7 @@
+ 
+ 	if (_maxRetry > 0 && rc == -1 && !_signalTerminate)
+ 	{
+-		QTimer::singleShot(2000, this, [this]() { if (!_signalTerminate) enable(); });
++		QTimer::singleShot(2000, this, [this]() { if (!_signalTerminate && !_disableRequested) enable(); });
+ 	}
+ 
+ 	return rc;
+@@ -341,7 +341,7 @@
+ 								 ((vendor == 0x2e8a) && (prodId == 0xa || prodId == 0x9));
+ 				bool knownESPB = (vendor == 0x303a) ||
+ 								 ((vendor == 0x10c4) && (prodId == 0xea60)) ||
+-								 ((vendor == 0x1A86) && (prodId == 0x7523 || prodId == 0x55d4));
++								 ((vendor == 0x1A86) && (prodId == 0x7522 || prodId == 0x7523 || prodId == 0x55d4));
+ 				if (round == 3 ||
+ 					(_espHandshake && round == 0 && knownESPA) ||
+ 					(_espHandshake && round == 1 && knownESPB) ||
+@@ -392,7 +392,7 @@
+ 		}
+ 		else if ((vendor == 0x303a) ||
+ 			((vendor == 0x10c4) && (prodId == 0xea60)) ||
+-			((vendor == 0x1A86) && (prodId == 0x7523 || prodId == 0x55d4)))
++			((vendor == 0x1A86) && (prodId == 0x7522 || prodId == 0x7523 || prodId == 0x55d4)))
+ 		{
+ 			newRecord.type = DiscoveryRecord::Service::ESP;
+ 		}

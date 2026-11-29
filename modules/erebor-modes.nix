@@ -116,6 +116,16 @@
             brightness = ps.ambilightBrightness;
           };
         }
+        ++ lib.optional (my.ambilight.enable && my.ambilight.serial != null) {
+          id = "ambilight";
+          label = "Ambilight dimmed";
+          glyph = "bulb";
+          handler = "hyperhdr-luminance";
+          params = {
+            url = "http://127.0.0.1:8090/json-rpc";
+            brightness = ps.ambilightBrightness;
+          };
+        }
         ++ lib.optional (ps.brightnessConnectors != [ ]) {
           id = "brightness";
           label = "Display brightness ≤ ${toString ps.brightnessCap}";

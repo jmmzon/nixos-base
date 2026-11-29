@@ -42,8 +42,14 @@ stdenv.mkDerivation (finalAttrs: {
 
   # Keep the LED device off after it was switched off through the API (the
   # dashboard's "ambilight off"), instead of switching it on when a capture
-  # source returns, e.g. after the session unlocks.
-  patches = [ ../patches/hyperhdr-keep-leds-off.patch ];
+  # source returns, e.g. after the session unlocks. The second patch keeps
+  # "off" while a serial controller is unplugged (pending reconnects used to
+  # switch it on) and knows the CH340K as an ESP32 controller, so automatic
+  # port selection finds it before any other serial port.
+  patches = [
+    ../patches/hyperhdr-keep-leds-off.patch
+    ../patches/hyperhdr-serial-reconnect.patch
+  ];
 
   postPatch = ''
     substituteInPlace sources/sound-capture/linux/SoundCaptureLinux.cpp \

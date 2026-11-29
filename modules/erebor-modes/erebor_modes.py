@@ -284,6 +284,48 @@ class Wled:
         self.post(original)
 
 
+class HyperHdrLuminance:
+    """Scale HyperHDR's luminance gain (LEDs on a serial controller have no
+    brightness of their own). HyperHDR keeps its other settings, the power limit
+    included; nothing is saved, so a HyperHDR restart undoes it."""
+
+    def __init__(self, p):
+        self.url, self.factor = p["url"], p["brightness"] / 255
+
+    def call(self, body):
+        req = urllib.request.Request(
+            self.url, json.dumps({"tan": 1, **body}).encode(), {"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                reply = json.load(r)
+        except (OSError, ValueError) as e:
+            raise Skip(f"HyperHDR unavailable ({e})")
+        if not reply.get("success"):
+            raise RuntimeError(f"HyperHDR refused {body['command']}")
+        return reply
+
+    def read(self):
+        try:
+            info = self.call({"command": "serverinfo"})["info"]
+            return round(float(info["adjustment"][0]["luminanceGain"]), 3)
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise Skip(f"HyperHDR reports no luminance gain ({e!r})")
+
+    def set(self, gain):
+        self.call({"command": "adjustment", "adjustment": {"luminanceGain": gain}})
+
+    def apply(self, original):
+        gain = round(original * self.factor, 3)
+        if gain >= original:
+            raise Skip(f"already at {original}")
+        self.set(gain)
+        return gain
+
+    def restore(self, original):
+        self.set(original)
+
+
 class DdcCap:
     """Cap DDC brightness per connector; set through Noctalia so its OSD agrees."""
 
@@ -396,6 +438,7 @@ HANDLERS = {
     "noctalia-list-remove": NoctaliaListRemove,
     "file": File,
     "wled-brightness": Wled,
+    "hyperhdr-luminance": HyperHdrLuminance,
     "ddc-cap": DdcCap,
     "plugin-pause": PluginPause,
     "command": Command,

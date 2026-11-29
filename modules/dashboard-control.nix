@@ -145,6 +145,9 @@
                 config.programs.umbriel.package
                 (pkgs.callPackage ../packages/umbriel-display-mode.nix { })
               ];
+            }
+            // lib.optionalAttrs (my.ambilight.enable && my.ambilight.serial != null) {
+              ambilightCommand = "/run/current-system/sw/bin/ambilight-toggle";
             };
           };
         }

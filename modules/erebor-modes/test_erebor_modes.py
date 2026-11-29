@@ -6,12 +6,14 @@ file and an overrides file (settings.toml) the way Noctalia does: config-get
 reads the merged value, config-set writes an override, config-reload re-reads.
 """
 
+import http.server
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import tomllib
 import unittest
 
@@ -197,6 +199,66 @@ class EngineTest(unittest.TestCase):
         self.engine("sync")
         self.assertTrue(os.path.exists(self.flag))
         self.assertFalse(os.path.exists(os.path.join(self.state, "hold.json")))
+
+
+class HyperHdrStub(http.server.BaseHTTPRequestHandler):
+    """HyperHDR's JSON API: `adjustment` merges into the settings, as HyperHDR does."""
+
+    def do_POST(self):
+        msg = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        reply = {"success": True}
+        if msg["command"] == "serverinfo":
+            reply["info"] = {"adjustment": [self.server.settings]}
+        elif msg["command"] == "adjustment":
+            self.server.settings.update(msg["adjustment"])
+        body = json.dumps(reply).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class HyperHdrLuminance(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), HyperHdrStub)
+        self.server.settings = {"luminanceGain": 1.2, "powerLimit": 0.6}
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        manifest = os.path.join(tmp.name, "manifest.json")
+        self.state = os.path.join(tmp.name, "state")
+        self.url = f"http://127.0.0.1:{self.server.server_port}/json-rpc"
+        with open(manifest, "w") as f:
+            json.dump({"modes": [{
+                "id": "saver", "label": "Saver", "kind": "toggle", "notify": False, "when": {"toggle": "saver"},
+                "items": [{"id": "ambilight", "label": "Dimmed", "glyph": "bulb",
+                           "handler": "hyperhdr-luminance",
+                           "params": {"url": self.url, "brightness": 64}}]}]}, f)
+        self.env = dict(os.environ, EREBOR_MODES_MANIFEST=manifest,
+                        EREBOR_MODES_STATE_DIR=self.state, XDG_STATE_HOME=tmp.name,
+                        XDG_RUNTIME_DIR=tmp.name)
+
+    def toggle(self, value):
+        p = subprocess.run([sys.executable, ENGINE, "toggle", "saver", value], env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_dims_and_restores_only_the_gain(self):
+        self.toggle("on")
+        self.assertEqual(self.server.settings, {"luminanceGain": 0.301, "powerLimit": 0.6})
+        self.toggle("off")
+        self.assertEqual(self.server.settings, {"luminanceGain": 1.2, "powerLimit": 0.6})
+
+    def test_hyperhdr_restarted_meanwhile(self):
+        self.toggle("on")
+        self.server.settings["luminanceGain"] = 1.0  # back at its saved settings
+        self.toggle("off")
+        self.assertEqual(self.server.settings["luminanceGain"], 1.0)
 
 
 if __name__ == "__main__":

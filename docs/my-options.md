@@ -69,6 +69,92 @@ null
 
 
 
+## my\.ambilight\.serial
+
+
+
+LED controller on a USB serial port (HyperSerialESP32 firmware), instead
+of ` wledUrl `: the desktop session’s user gets the port, ` ambilight-toggle `
+switches HyperHDR’s LED output, and plugging the controller in turns the
+output on again unless it was switched off\. HyperHDR’s LED device itself
+(type ` adalight `, port ` auto `, AWA with the ESP handshake) is set in HyperHDR\.
+
+
+
+*Type:*
+null or (submodule)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+{
+  productId = "7522";
+}
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
+## my\.ambilight\.serial\.productId
+
+
+
+USB product ID of the controller’s serial port\.
+
+
+
+*Type:*
+string matching the pattern \[0-9a-f]{4}
+
+
+
+*Example:*
+
+```nix
+"7522"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
+## my\.ambilight\.serial\.vendorId
+
+
+
+USB vendor ID of the controller’s serial port\.
+
+
+
+*Type:*
+string matching the pattern \[0-9a-f]{4}
+
+
+
+*Default:*
+
+```nix
+"1a86"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
 ## my\.ambilight\.wledUrl
 
 
@@ -2085,7 +2171,9 @@ true
 
 
 
-WLED brightness (0-255) while power-saver is on; never turns the strips on\.
+Ambilight brightness (0-255) while power-saver is on; never turns the strips
+on\. A WLED controller is set to it; with a serial controller HyperHDR’s
+luminance gain is scaled by it\.
 
 
 
@@ -2758,8 +2846,6 @@ proxy.headers
 
 ## my\.services\.\<name>\.proxy\.tlsInsecure
 
-
-
 Skip upstream certificate checks (self-signed loopback HTTPS)\.
 
 
@@ -2847,6 +2933,8 @@ true
 
 
 ## my\.shaderWallpaper\.kdeLibrary
+
+
 
 Whether to enable KDE Shader Wallpaper’s shader library (pinned) in share/noctalia/shaders/kde, for
 the shader wallpaper and its picker plugin\.

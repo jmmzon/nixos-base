@@ -385,6 +385,35 @@
             example = "http://192.168.1.50";
             description = "WLED controller the dashboard's ambilight buttons switch.";
           };
+          serial = lib.mkOption {
+            type = lib.types.nullOr (
+              lib.types.submodule {
+                options = {
+                  vendorId = lib.mkOption {
+                    type = lib.types.strMatching "[0-9a-f]{4}";
+                    default = "1a86";
+                    description = "USB vendor ID of the controller's serial port.";
+                  };
+                  productId = lib.mkOption {
+                    type = lib.types.strMatching "[0-9a-f]{4}";
+                    example = "7522";
+                    description = "USB product ID of the controller's serial port.";
+                  };
+                };
+              }
+            );
+            default = null;
+            example = {
+              productId = "7522";
+            };
+            description = ''
+              LED controller on a USB serial port (HyperSerialESP32 firmware), instead
+              of `wledUrl`: the desktop session's user gets the port, `ambilight-toggle`
+              switches HyperHDR's LED output, and plugging the controller in turns the
+              output on again unless it was switched off. HyperHDR's LED device itself
+              (type `adalight`, port `auto`, AWA with the ESP handshake) is set in HyperHDR.
+            '';
+          };
         };
 
         bluetooth = {
@@ -617,7 +646,10 @@
             ambilightBrightness = lib.mkOption {
               type = lib.types.ints.between 0 255;
               default = 64;
-              description = "WLED brightness (0-255) while power-saver is on; never turns the strips on.";
+              description = ''
+                Ambilight brightness (0-255) while power-saver is on; never turns the strips
+                on. A WLED controller is set to it; with a serial controller HyperHDR's
+                luminance gain is scaled by it.'';
             };
           };
         };
@@ -683,6 +715,10 @@
         {
           assertion = cfg.ambilight.enable -> cfg.ambilight.musicSink != null;
           message = "my.ambilight.enable needs my.ambilight.musicSink: the PipeWire sink HyperHDR captures (`pw-cli ls Node`).";
+        }
+        {
+          assertion = cfg.ambilight.serial == null || cfg.ambilight.wledUrl == null;
+          message = "my.ambilight.serial and my.ambilight.wledUrl are two controllers for one strip; set only one.";
         }
         {
           assertion = cfg.macApproval.enable -> cfg.macApproval.addresses != [ ];

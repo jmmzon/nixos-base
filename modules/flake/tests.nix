@@ -83,6 +83,12 @@ let
       check (mentions "my.ambilight.musicSink" (failedWith {
         my.ambilight.enable = true;
       })) "ambilight without musicSink is not reported"
+      ++ check (mentions "my.ambilight.serial" (failedWith {
+        my.ambilight = {
+          serial.productId = "7522";
+          wledUrl = "http://wled.test";
+        };
+      })) "two ambilight controllers are not reported"
       ++ check (mentions "my.nanokvm.url" (failedWith {
         my.nanokvm.enable = true;
       })) "nanokvm without url is not reported"

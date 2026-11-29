@@ -1,4 +1,6 @@
-# HyperHDR ambient lighting through PipeWire screen capture.
+# HyperHDR ambient lighting through PipeWire screen capture. The LED controller
+# is WLED (my.ambilight.wledUrl) or a HyperSerialESP32 board on a USB serial port
+# (my.ambilight.serial).
 {
   flake.modules.nixos.ambilight =
     {
@@ -8,6 +10,8 @@
       ...
     }:
     let
+      cfg = config.my.ambilight;
+      serial = cfg.serial != null;
       hyperhdr = pkgs.callPackage ../packages/hyperhdr.nix { };
       hyperhdrPortalCheck = pkgs.writeShellScript "hyperhdr-portal-check" ''
         if ${pkgs.systemd}/bin/busctl --user get-property \
@@ -27,7 +31,7 @@
       # lor=2, so reapply "off" after every HyperHDR start while that flag is set.
       hyperhdrRestoreOff = pkgs.writeShellScript "hyperhdr-restore-off" ''
         curl=${pkgs.curl}/bin/curl
-        wled=${lib.escapeShellArg config.my.ambilight.wledUrl}
+        wled=${lib.escapeShellArg cfg.wledUrl}
         lor=$($curl -sf -m 3 "$wled/json/state" | ${pkgs.jq}/bin/jq -r .lor) || exit 0
         [ "$lor" = 0 ] && exit 0
         api=http://127.0.0.1:8090/json-rpc
@@ -54,7 +58,7 @@
           pkgs.util-linux
         ];
         text = ''
-          wled=${lib.escapeShellArg config.my.ambilight.wledUrl}
+          wled=${lib.escapeShellArg cfg.wledUrl}
           api=http://127.0.0.1:8090/json-rpc
 
           state() {
@@ -104,10 +108,175 @@
           esac
         '';
       };
+
+      # Serial controller. "Off" is a file, as the board remembers nothing: it
+      # outlives HyperHDR restarts, reboots and unplugging.
+      serialLib = ''
+        off=''${XDG_STATE_HOME:-$HOME/.local/state}/ambilight/off
+        port=/dev/ambilight
+        api=http://127.0.0.1:8090/json-rpc
+        rpc() {
+          curl -sf -m 5 -X POST "$api" -d "$1" | jq -e 'select(.success)'
+        }
+        leds() {
+          rpc "{\"command\":\"componentstate\",\"componentstate\":{\"component\":\"LEDDEVICE\",\"state\":$1},\"tan\":1}" >/dev/null
+        }
+        # Prints true or false; fails while HyperHDR does not answer.
+        lit() {
+          rpc '{"command":"serverinfo","tan":1}' | jq -r '
+            [.info.components[] | select(.name == "LEDDEVICE" or .name == "ALL") | .enabled]
+            | length == 2 and all'
+        }
+        # Only when off: switching on again empties HyperHDR's smoothing, and a still
+        # picture would send nothing until it changes.
+        light() {
+          local now
+          now=$(lit) || return 1
+          [ "$now" = true ] || leds true
+        }
+      '';
+      serialApp =
+        name: text:
+        pkgs.writeShellApplication {
+          inherit name;
+          runtimeInputs = [
+            pkgs.coreutils
+            pkgs.curl
+            pkgs.jq
+            pkgs.systemd
+            pkgs.util-linux
+          ];
+          # serialLib's helpers are shared; no script uses all of them.
+          excludeShellChecks = [
+            "SC2034"
+            "SC2329"
+          ];
+          text = serialLib + text;
+        };
+      # The work of `ambilight-toggle on|off`, as ambilight-set@on|off.service:
+      # the dashboard's service may not write to the home directory itself.
+      serialSet = serialApp "ambilight-set" ''
+        exec 9>"$XDG_RUNTIME_DIR/ambilight-set.lock"
+        flock -w 30 9
+        case "''${1:-}" in
+          on)
+            rm -f "$off"
+            [ -e "$port" ] || { echo "The LED controller is not plugged in; the LEDs come on when it is." >&2; exit 1; }
+            # HyperHDR may be restarting: retry for about 10 s.
+            asked=
+            for _ in $(seq 10); do
+              if light; then asked=1; break; fi
+              sleep 1
+            done
+            [ -n "$asked" ] || { echo "HyperHDR does not answer" >&2; exit 1; }
+            for _ in $(seq 10); do
+              [ "$(lit)" = true ] && exit 0
+              sleep 1
+            done
+            echo "HyperHDR did not turn its LED output on" >&2
+            exit 1
+            ;;
+          off)
+            mkdir -p "$(dirname "$off")"
+            touch "$off"
+            leds false && exit 0
+            # Without HyperHDR the controller cuts the strip's power by itself.
+            systemctl --user is-active --quiet hyperhdr.service || exit 0
+            echo "HyperHDR did not answer" >&2
+            exit 1
+            ;;
+          *)
+            echo "usage: ambilight-set on|off" >&2
+            exit 2
+            ;;
+        esac
+      '';
+      # After every HyperHDR start (which switches the LEDs on): off again.
+      serialRestoreOff = serialApp "ambilight-restore-off" ''
+        [ -e "$off" ] || exit 0
+        for _ in $(seq 30); do
+          if leds false; then
+            echo "Ambilight was off; kept the LEDs off"
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "HyperHDR does not answer; could not keep the LEDs off" >&2
+        exit 0
+      '';
+      # The controller was plugged in: HyperHDR retries only for a while.
+      serialPlugged = serialApp "ambilight-plugged" ''
+        [ -e "$off" ] && exit 0
+        systemctl --user is-active --quiet hyperhdr.service || exit 0
+        sleep 1
+        for _ in $(seq 10); do
+          light && exit 0
+          sleep 1
+        done
+        echo "HyperHDR does not answer" >&2
+        exit 1
+      '';
+      serialToggle = serialApp "ambilight-toggle" ''
+        state() {
+          local now
+          now=$(lit) || { echo "HyperHDR does not answer" >&2; return 1; }
+          if [ ! -e "$port" ]; then
+            echo disconnected
+          elif [ "$now" = true ] && [ ! -e "$off" ]; then
+            echo on
+          else
+            echo off
+          fi
+        }
+
+        cmd=''${1:-toggle}
+        if [ "$cmd" = toggle ]; then
+          if [ "$(state)" = on ]; then cmd=off; else cmd=on; fi
+        fi
+        case "$cmd" in
+          status) state ;;
+          on | off)
+            systemctl --user start "ambilight-set@$cmd.service" || {
+              journalctl --user -u "ambilight-set@$cmd.service" -n 1 -o cat --no-pager >&2
+              exit 1
+            }
+            ;;
+          *)
+            echo "usage: ambilight-toggle [on|off|toggle|status]" >&2
+            exit 2
+            ;;
+        esac
+      '';
+      # In a 70- file: the uaccess tag is evaluated by 73-seat-late.rules, before
+      # the 99-local.rules of services.udev.extraRules.
+      serialRules = pkgs.writeTextDir "lib/udev/rules.d/70-ambilight-serial.rules" ''
+        ACTION=="remove", GOTO="ambilight_serial_end"
+        SUBSYSTEM!="tty", GOTO="ambilight_serial_end"
+        SUBSYSTEMS=="usb", ATTRS{idVendor}=="${cfg.serial.vendorId}", ATTRS{idProduct}=="${cfg.serial.productId}", SYMLINK+="ambilight", TAG+="uaccess", TAG+="systemd", ENV{ID_MM_PORT_IGNORE}="1", ENV{SYSTEMD_USER_WANTS}+="ambilight-plugged.service"
+        LABEL="ambilight_serial_end"
+      '';
     in
     {
-      config = lib.mkIf config.my.ambilight.enable {
-        environment.systemPackages = lib.mkIf (config.my.ambilight.wledUrl != null) [ ambilightToggle ];
+      config = lib.mkIf cfg.enable {
+        environment.systemPackages =
+          lib.optional (cfg.wledUrl != null) ambilightToggle ++ lib.optional serial serialToggle;
+
+        services.udev.packages = lib.mkIf serial [ serialRules ];
+
+        systemd.user.services.ambilight-plugged = lib.mkIf serial {
+          description = "Turn the ambilight on again after its controller was plugged in";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = lib.getExe serialPlugged;
+          };
+        };
+        systemd.user.services."ambilight-set@" = lib.mkIf serial {
+          description = "Switch the ambilight %i";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe serialSet} %i";
+          };
+        };
 
         systemd.user.services.hyperhdr = {
           description = "HyperHDR ambient lighting with PipeWire screen capture";
@@ -129,7 +298,8 @@
           serviceConfig = {
             ExecStartPre = hyperhdrPortalCheck;
             ExecStart = "${hyperhdr}/bin/hyperhdr --pipewire --desktop";
-            ExecStartPost = lib.mkIf (config.my.ambilight.wledUrl != null) hyperhdrRestoreOff;
+            ExecStartPost =
+              if serial then lib.getExe serialRestoreOff else lib.mkIf (cfg.wledUrl != null) hyperhdrRestoreOff;
             TimeoutStopSec = 5;
             KillMode = "mixed";
             Restart = "on-failure";
