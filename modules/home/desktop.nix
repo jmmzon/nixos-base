@@ -11,6 +11,48 @@
       ...
     }:
     let
+      # Videos open in Haruna: every video type mpv registers.
+      videoDefaults = lib.genAttrs [
+        "video/3gp"
+        "video/3gpp"
+        "video/3gpp2"
+        "video/avi"
+        "video/divx"
+        "video/dv"
+        "video/fli"
+        "video/flv"
+        "video/mkv"
+        "video/mp2t"
+        "video/mp4"
+        "video/mp4v-es"
+        "video/mpeg"
+        "video/msvideo"
+        "video/ogg"
+        "video/quicktime"
+        "video/vnd.avi"
+        "video/vnd.divx"
+        "video/vnd.mpegurl"
+        "video/vnd.rn-realvideo"
+        "video/webm"
+        "video/x-avi"
+        "video/x-flc"
+        "video/x-flic"
+        "video/x-flv"
+        "video/x-m4v"
+        "video/x-matroska"
+        "video/x-mpeg2"
+        "video/x-mpeg3"
+        "video/x-ms-afs"
+        "video/x-ms-asf"
+        "video/x-msvideo"
+        "video/x-ms-wmv"
+        "video/x-ms-wmx"
+        "video/x-ms-wvxvideo"
+        "video/x-ogm"
+        "video/x-ogm+ogg"
+        "video/x-theora"
+        "video/x-theora+ogg"
+      ] (_: [ "org.kde.haruna.desktop" ]);
       rcmdPython = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
       rcmd = pkgs.writeShellScript "rcmd" ''
         export GI_TYPELIB_PATH="${pkgs.glib.out}/lib/girepository-1.0"
@@ -49,7 +91,7 @@
       };
       xdg.mimeApps = {
         enable = true;
-        defaultApplications = {
+        defaultApplications = videoDefaults // {
           "text/plain" = [ "dev.zed.Zed.desktop" ];
           "application/xhtml+xml" = [ "helium.desktop" ];
           "text/html" = [ "helium.desktop" ];
