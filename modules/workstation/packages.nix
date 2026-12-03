@@ -78,11 +78,15 @@
       # fails to relaunch, which a nixos-rebuild switch triggers by killing its
       # helpers. Clear that flag at every launch so one switch does not leave it
       # on software rendering; a real GPU failure still disables it per run.
+      # Chromium dlopens libsecret for --password-store=gnome-libsecret; the
+      # upstream package does not ship it, so safeStorage stays unavailable and
+      # the sign-in is kept only in memory (lost on every restart).
       claudeDesktop = inputs.claude-desktop-nix.packages.${system}.default.overrideAttrs (old: {
         nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.makeShellWrapper ];
         postFixup = (old.postFixup or "") + ''
           wrapProgramShell "$out/bin/claude-desktop" \
             --add-flags "--password-store=gnome-libsecret" \
+            --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.libsecret ]} \
             --run 'cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/Claude/claude_desktop_config.json"; [ -f "$cfg" ] && ${pkgs.gnused}/bin/sed -i -E "s/(\"isHardwareAcceleration(Auto)?Disabled\"): *true/\1: false/" "$cfg" || true'
         '';
       });
