@@ -31,6 +31,7 @@ in
       steam-theme
       jellyfin
       syncthing
+      localsend
       qbittorrent
       proton-vpn-bridge
       nextcloud
