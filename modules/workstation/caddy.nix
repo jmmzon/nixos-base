@@ -71,7 +71,7 @@
         enable = true;
         package = pkgs.caddy.withPlugins {
           plugins = [ "github.com/caddy-dns/ovh@v1.1.0" ];
-          hash = "sha256-q86gQb5S1bg383aqd1bQuuoURWHuz8E8IPP1s2LEXq8=";
+          hash = "sha256-GZtzCrPEXQotiQnlz9peV1QrG7ApUemQRuHvaz5sPhM=";
         };
         environmentFile = lib.mkIf ovhDns config.sops.templates."caddy-ovh.env".path;
         globalConfig = "auto_https disable_redirects";

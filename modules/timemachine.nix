@@ -75,10 +75,13 @@
         services.avahi = {
           enable = true;
           nssmdns4 = true;
-          allowInterfaces = [ config.my.network.lanInterface ];
-          publish = {
-            enable = true;
-            userServices = true;
+          settings = {
+            server.allow-interfaces = [ config.my.network.lanInterface ];
+            publish = {
+              disable-publishing = false;
+              disable-user-service-publishing = false;
+              publish-addresses = true;
+            };
           };
           extraServiceFiles.timemachine = ''
             <?xml version="1.0" standalone='no'?>

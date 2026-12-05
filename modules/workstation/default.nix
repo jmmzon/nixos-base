@@ -33,7 +33,6 @@ in
       syncthing
       localsend
       qbittorrent
-      proton-vpn-bridge
       nextcloud
       ollama
       t3code
