@@ -16,6 +16,7 @@ in
       packages
       my
       ambilight
+      mq80-backlight
       boot-timing
       bluetooth
       erebor-modes

@@ -416,6 +416,25 @@
           };
         };
 
+        mq80Backlight = {
+          enable = lib.mkEnableOption ''
+            `mq80-color`, which sets an IQUNIX MQ80 keyboard's backlight colour over
+            VIA (static effect, full saturation, not saved to the keyboard), with
+            user access to its VIA interface and a re-apply on plug-in. Wired
+            connection only
+          '';
+          vendorId = lib.mkOption {
+            type = lib.types.strMatching "[0-9a-f]{4}";
+            default = "320f";
+            description = "USB vendor ID of the keyboard (wired mode).";
+          };
+          productId = lib.mkOption {
+            type = lib.types.strMatching "[0-9a-f]{4}";
+            default = "5055";
+            description = "USB product ID of the keyboard (wired mode).";
+          };
+        };
+
         bluetooth = {
           enable = lib.mkEnableOption "Bluetooth (BlueZ), with PipeWire audio for paired devices";
           phoneCalls.enable = lib.mkEnableOption ''

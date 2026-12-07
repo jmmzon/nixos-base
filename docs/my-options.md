@@ -2041,6 +2041,90 @@ integer or floating point number between 0 and 1 (both inclusive)
 
 
 
+## my\.mq80Backlight\.enable
+
+
+
+Whether to enable ` mq80-color `, which sets an IQUNIX MQ80 keyboard’s backlight colour over
+VIA (static effect, full saturation, not saved to the keyboard), with
+user access to its VIA interface and a re-apply on plug-in\. Wired
+connection only
+\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
+## my\.mq80Backlight\.productId
+
+
+
+USB product ID of the keyboard (wired mode)\.
+
+
+
+*Type:*
+string matching the pattern \[0-9a-f]{4}
+
+
+
+*Default:*
+
+```nix
+"5055"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
+## my\.mq80Backlight\.vendorId
+
+
+
+USB vendor ID of the keyboard (wired mode)\.
+
+
+
+*Type:*
+string matching the pattern \[0-9a-f]{4}
+
+
+
+*Default:*
+
+```nix
+"320f"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
 ## my\.nanokvm\.enable
 
 
@@ -2798,8 +2882,6 @@ true
 
 ## my\.shellTasks\.columns
 
-
-
 Board columns, left to right: ` progress ` (ACTIVE tasks), ` todo ` (OPEN
 and REVIEW tasks) and ` attention ` (open tasks whose review is overdue
 or due within 2 days; they leave the other two columns)\.
@@ -2851,6 +2933,8 @@ positive integer, meaning >0
 
 
 ## my\.spotify\.desktopApp\.enable
+
+
 
 Whether to enable the official Spotify desktop app, themed by Noctalia through Spicetify
 (Spotifast is installed either way)
