@@ -10,6 +10,7 @@ pkgs.symlinkJoin {
       ps.psutil
       ps.speedtest-cli
       ps.syncedlyrics
+      ps.tomlkit
     ]))
   ];
   nativeBuildInputs = [ pkgs.makeWrapper ];
