@@ -143,7 +143,10 @@
               # The same helper backs the Noctalia bar's screen switch.
               extraPackages = [
                 config.programs.umbriel.package
-                (pkgs.callPackage ../packages/umbriel-display-mode.nix { })
+                (pkgs.callPackage ../packages/umbriel-display-mode.nix {
+                  dp = my.outputs.main;
+                  hdmi = my.outputs.hdmi;
+                })
               ];
             }
             // lib.optionalAttrs (my.ambilight.enable && my.ambilight.serial != null) {

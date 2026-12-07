@@ -1,4 +1,5 @@
-# Keep exactly one physical Umbriel output enabled: DP-1 or HDMI-A-1.
+# Keep exactly one physical Umbriel output enabled: the main monitor (dp) or
+# the HDMI one. packages/umbriel-display-mode.nix sets both from my.outputs.
 # Usage: umbriel-display-mode dp|hdmi|toggle|status
 # Virtual outputs (ambilight, sunshine) are never touched.
 

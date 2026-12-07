@@ -2219,6 +2219,56 @@ true
 
 
 
+## my\.outputs\.hdmi
+
+
+
+Connector umbriel-display-mode swaps the main monitor for (its ` hdmi ` side)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"HDMI-A-1"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
+## my\.outputs\.main
+
+
+
+Connector of the main monitor: the output umbriel-hdr-toggle
+switches and umbriel-display-mode’s ` dp ` side\. Connector names
+follow probe order, so enabling another GPU can renumber them\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"DP-1"
+```
+
+*Declared by:*
+ - [modules/my\.nix](../modules/my.nix)
+
+
+
 ## my\.secretsFile
 
 
@@ -2802,8 +2852,6 @@ positive integer, meaning >0
 
 ## my\.spotify\.desktopApp\.enable
 
-
-
 Whether to enable the official Spotify desktop app, themed by Noctalia through Spicetify
 (Spotifast is installed either way)
 \.
@@ -2869,6 +2917,8 @@ strata: strata.overrideAttrs (old: { patches = old.patches ++ [ ./extra.patch ];
 
 
 ## my\.streaming\.moonshine\.enable
+
+
 
 Whether to enable the Moonshine game-streaming server\.
 

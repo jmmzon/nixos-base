@@ -567,6 +567,23 @@
           };
         };
 
+        outputs = {
+          main = lib.mkOption {
+            type = lib.types.str;
+            default = "DP-1";
+            description = ''
+              Connector of the main monitor: the output umbriel-hdr-toggle
+              switches and umbriel-display-mode's `dp` side. Connector names
+              follow probe order, so enabling another GPU can renumber them.
+            '';
+          };
+          hdmi = lib.mkOption {
+            type = lib.types.str;
+            default = "HDMI-A-1";
+            description = "Connector umbriel-display-mode swaps the main monitor for (its `hdmi` side).";
+          };
+        };
+
         nanokvm = {
           enable = lib.mkEnableOption "NanoKVM wake and outlet readings in the dashboard";
           url = lib.mkOption {

@@ -17,7 +17,7 @@ description = "Stateful toggles: bar pinning, HDR, ambilight, the desktop mode a
 id = "bar-pin"
 entry = "bar_pin.luau"
 
-# HDR on DP-1 (Umbriel): lit when on, dimmed when off; click toggles.
+# HDR on the main monitor (Umbriel): lit when on, dimmed when off; click toggles.
 [[widget]]
 id = "hdr"
 entry = "hdr.luau"

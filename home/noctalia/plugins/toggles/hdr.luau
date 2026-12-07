@@ -1,5 +1,5 @@
 --!nonstrict
--- HDR on DP-1 (Umbriel). Off at every login; a click switches it with
+-- HDR on the main monitor (my.outputs.main, Umbriel). Off at every login; a click switches it with
 -- umbriel-hdr-toggle (same as Ctrl+Alt+Super+Insert). The glyph is lit when
 -- HDR is on and dimmed when off. Hidden outside Umbriel (status fails).
 

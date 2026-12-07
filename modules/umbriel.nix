@@ -205,7 +205,7 @@ in
         source = pkgs.writeShellScript "umbriel-hdr-toggle" ''
           set -euo pipefail
 
-          output="DP-1"
+          output=${lib.escapeShellArg osConfig.my.outputs.main}
           hdr_active="$(umbriel outputs --json | jq -r --arg name "$output" '.[] | select(.name == $name) | .hdr_active')"
           # `status` prints on/off for the Noctalia HDR bar button.
           if [ "''${1:-toggle}" = status ]; then

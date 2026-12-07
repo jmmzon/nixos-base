@@ -305,7 +305,10 @@
           inputs.zen-browser.packages.${system}.default
           inputs.monstar.packages.${system}.default
           strata
-          (callPackage ../../packages/umbriel-display-mode.nix { })
+          (callPackage ../../packages/umbriel-display-mode.nix {
+            dp = config.my.outputs.main;
+            hdmi = config.my.outputs.hdmi;
+          })
         ]
         ++ lib.optionals isx86 [ claudeDesktop ]
         ++ [
