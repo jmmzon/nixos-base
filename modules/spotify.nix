@@ -93,34 +93,23 @@ in
         ]
         ++ [
           # Native Spotify client (egui); Noctalia's spotifast template themes it.
-          # nixpkgs ships 0.14.2; drop this override once it has 0.17.1 or newer.
+          # nixpkgs ships 0.17.2; drop this override once it has 0.18.0 or newer.
+          # nixpkgs' own wrapper puts pipewire and libpulseaudio on
+          # LD_LIBRARY_PATH, which Soloist (run through nix-ld) needs to play.
           (pkgs.spotifast.overrideAttrs (
             finalAttrs: old: {
-              version = "0.17.1";
+              version = "0.18.0";
               src = old.src.override {
                 tag = "v${finalAttrs.version}";
-                hash = "sha256-6BJpFjv0xSSQnk9/xRtsShsKUHup7uRDACPQLSKdwgg=";
+                hash = "sha256-SdL9Xe222B58LsA04ublFmwsIb9i7ESUJhZL4xml0Es=";
               };
               cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
                 inherit (finalAttrs) src;
-                hash = "sha256-4ozZxNRENy6qd9+l46dQQIx3bw0Ig/A1G4TXIYq0kMI=";
+                hash = "sha256-4Mc6jy9zk6S9ZMu6IoOr6O/kOqyc4gFGP6rD4EvHSMU=";
               };
               # The test phase recompiles everything with thin LTO; two of those
               # rustc jobs at once were OOM-killed here (2026-11-10).
               doCheck = false;
-              # Soloist, the Spotify player Spotifast downloads, runs through nix-ld
-              # and inherits this wrapper's environment. It dlopens its audio
-              # libraries, which are neither here nor in nix-ld's set, so it played
-              # nothing and paused every track at once.
-              postFixup = old.postFixup + ''
-                wrapProgram $out/bin/spotifast \
-                  --prefix LD_LIBRARY_PATH : ${
-                    pkgs.lib.makeLibraryPath [
-                      pkgs.pipewire
-                      pkgs.libpulseaudio
-                    ]
-                  }
-              '';
             }
           ))
         ];
