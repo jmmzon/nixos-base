@@ -1,5 +1,5 @@
 # Zen browser: translucent chrome over Noctalia's zen-browser theme, at
-# home/appearance.nix's zenOpacity (or appOpacity per theme mode when null). Noctalia's apply.sh owns the first
+# home/appearance.nix's zenOpacity (or my.appOpacity per theme mode when null). Noctalia's apply.sh owns the first
 # @import in each profile's userChrome.css and keeps other lines; this adds a
 # second @import after it. Zen reads userChrome.css only at startup.
 {

@@ -112,6 +112,34 @@
           '';
         };
 
+        appOpacity =
+          let
+            opacity =
+              default:
+              lib.mkOption {
+                type = lib.types.numbers.between 0 1;
+                inherit default;
+              };
+          in
+          {
+            dark = opacity 0.7 // {
+              description = ''
+                Background opacity of Ghostty, Monstar, Vicinae, Zen and the
+                transparent Zed themes in dark mode, from 0.0 (transparent) to
+                1.0 (opaque). The theme-mode hook switches between this and
+                `light`.
+              '';
+            };
+            light = opacity 0.62 // {
+              description = ''
+                The same opacity in light mode. Match it to `dark` by see-through,
+                not by equal numbers: a light pane needs more opacity than a dark
+                one to let the same backdrop contrast through. Measured pairs
+                (dark, light): 0.7 and 0.62, 0.8 and 0.75, 0.9 and 0.9.
+              '';
+            };
+          };
+
         iconTheme = {
           package = lib.mkOption {
             type = lib.types.package;

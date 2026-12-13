@@ -1,7 +1,7 @@
 # Lower opacity in light mode, and raise it while "Reduce transparency" is on.
 # Noctalia's `started` and `theme_mode_changed` hooks (home/noctalia/config.toml)
 # run `erebor-theme-opacity`, which
-# - links the app configs that carry home/appearance.nix's appOpacity for that
+# - links the app configs that carry my.appOpacity for that
 #   mode (Ghostty's include, Monstar's config, Vicinae's nix.json, Noctalia's
 #   Zed and Strata templates, Zen's CSS) from ~/.local/state/erebor-theme-opacity,
 #   and Strata's rendered theme, then makes the running apps reload
@@ -48,7 +48,7 @@
       ...
     }:
     let
-      opacity = import ./_opacity.nix lib;
+      opacity = import ./_opacity.nix lib osConfig.my.appOpacity;
       rt = osConfig.my.modes.reduceTransparency;
       state = "${config.xdg.stateHome}/erebor-theme-opacity";
       raise = v: lib.max v rt.opacity;

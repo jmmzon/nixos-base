@@ -807,7 +807,7 @@ wallpaper_scheme = "m3-tonal-spot"
         "speedcrunch"
     ]
 
-        # Keep palette colors dynamic; template alpha comes from home/appearance.nix.
+        # Keep palette colors dynamic; template alpha comes from my.appOpacity.
         [theme.templates.user.zed]
         enabled = true
         input_path = "~/.config/noctalia/templates/zed.json"

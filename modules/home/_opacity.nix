@@ -1,8 +1,8 @@
-# The shared app opacity from home/appearance.nix, one value per Noctalia theme
+# The shared app opacity (my.appOpacity, passed in), one value per Noctalia theme
 # mode, rounded to an 8-bit alpha (Zed's format) so Ghostty, Monstar, Vicinae,
 # Zen and Zed use the same value. Not a flake-parts module (the `_` keeps
-# import-tree off it); import it with lib.
-lib:
+# import-tree off it); import it with lib and osConfig.my.appOpacity.
+lib: appOpacity:
 let
   appearance = import ../../home/appearance.nix;
   forValue =
@@ -22,17 +22,18 @@ let
       # As a whole percentage, for Zen's CSS.
       percent = toString (builtins.floor (opacity * 100 + 0.5));
     };
-  forMode = mode: forValue appearance.appOpacity.${mode};
+  forMode = mode: forValue appOpacity.${mode};
 in
 {
   dark = forMode "dark";
   light = forMode "light";
   # The same formats for any opacity (reduce transparency raises them, SYS-122).
   inherit forValue;
-  inherit (appearance) appOpacity zenOpacity;
+  inherit appOpacity;
+  inherit (appearance) zenOpacity;
   # light / dark: how the switch scales Darkly's values it has not seen in a
   # mode yet.
-  ratio = appearance.appOpacity.light / appearance.appOpacity.dark;
+  ratio = appOpacity.light / appOpacity.dark;
   # The see-through curve for Noctalia's surfaces as "dark light dark light ...",
   # checked to rise in both columns from 0 0 to 1 1 (so it maps both ways).
   seeThrough =

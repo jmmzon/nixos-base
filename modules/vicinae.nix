@@ -1,6 +1,6 @@
 # Vicinae launcher: the package, its privileged input-server wrapper (for
 # paste and snippets), the user service started with the session, the
-# launcher opacity from home/appearance.nix and, with my.bitwarden.email set,
+# launcher opacity from my.appOpacity and, with my.bitwarden.email set,
 # the store's Bitwarden extension on top of rbw.
 { inputs, ... }:
 {

@@ -14,6 +14,7 @@
   flake.modules.homeManager.ghostty =
     {
       config,
+      osConfig,
       lib,
       pkgs,
       ...
@@ -25,7 +26,7 @@
             ../../home/ghostty/config-macos.ghostty
           else
             pkgs.replaceVars ../../home/ghostty/config.ghostty {
-              appOpacity = (import ./_opacity.nix lib).dark.value;
+              appOpacity = (import ./_opacity.nix lib osConfig.my.appOpacity).dark.value;
               fontFamily = (pkgs.callPackage ../../packages/xenon-code { }).family;
               opacityFile = "${config.xdg.stateHome}/erebor-theme-opacity/ghostty";
             };
