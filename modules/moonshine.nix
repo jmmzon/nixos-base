@@ -25,6 +25,10 @@
               )
               {
                 users.users.${user}.extraGroups = [ "moonshine" ];
+                # hardware.uinput (enabled by the Sunshine module) gives /dev/uinput
+                # to the `uinput` group, after Moonshine's own rule gave it to
+                # `input`. The service needs it for the client's keyboard and mouse.
+                systemd.services.moonshine.serviceConfig.SupplementaryGroups = [ "uinput" ];
                 services.moonshine = {
                   enable = true;
                   user = "${user}";
