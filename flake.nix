@@ -11,15 +11,24 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     moonshine = {
-      url = "github:hgaiser/moonshine/f4b0ce559d29278062cebd65d171c74a7912f4a8";
+      url = "github:hgaiser/moonshine/f803a216eb7625bc10f6a72c656b826be37d0a85";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     strata = {
       url = "github:jmmzon/strata/7899f338184f959792b0c85fb30d96ac8219b7ce";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    monstar.url = "github:rockorager/monstar/860f55d7000692e98a37b814d0eebc3575fede73";
-    claude-desktop-nix.url = "github:tomsch/claude-desktop-nix/cec2c23d3f04accc5adeb93e94b02e4fd603510b";
+    # Follows nixpkgs so its GPU stack matches the system driver.
+    monstar = {
+      url = "github:rockorager/monstar/e35803169227a53db8c6cec36de43c768ebf6097";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Follows nixpkgs: its own pin had glibc 2.42, older than the system Mesa
+    # needs, so the GPU path failed and the window stayed transparent.
+    claude-desktop-nix = {
+      url = "github:tomsch/claude-desktop-nix/2e031393f6a82727e3f78ecdf6cbf576bff32c56";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     noctalia.url = "github:jmmzon/noctalia/4193c82eeede969c9e918b788a2eb7f676e33f1e";
     noctalia-greeter = {
@@ -32,26 +41,26 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zen-browser = {
-      url = "github:youwen5/zen-browser-flake/ddf9a4d974a43fdc32db8f766a137093d6822ff5";
+      url = "github:youwen5/zen-browser-flake/a2f628a11f83d9d05c90164a52470e558a826d69";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     helium = {
-      url = "github:oxcl/nix-flake-helium-browser/1230f02322b369aae7c0c560ccfc4235ca76546a";
+      url = "github:oxcl/nix-flake-helium-browser/8d7d83c3a3f3ba0b810a211f33664d6e49f4d412";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     darkly = {
-      url = "github:Bali10050/Darkly/0058eb8c76f46c2704fa9e758b08e1206d871697";
+      url = "github:Bali10050/Darkly/68720221c87b66b0f33d905c05677f8e0fb55f0c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Follows nixpkgs so Vicinae uses the system's Qt, not a second copy.
     vicinae = {
-      url = "github:vicinaehq/vicinae/23fec1e1da14c422fba01db5c286589b6e946d06";
+      url = "github:vicinaehq/vicinae/a542bfe02dff2823e0b381b6dfd35c0fba98b893";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Vicinae's extension store (source only); the Bitwarden extension is
     # built from it in modules/vicinae.nix.
     vicinae-extensions = {
-      url = "github:vicinaehq/extensions/fb1c595374f5190fe36591044a8092660cd793f5";
+      url = "github:vicinaehq/extensions/c27cc657ec6a16f24c8b202bfbd3d9c600fdf632";
       flake = false;
     };
     home-manager = {
@@ -59,15 +68,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     flake-parts = {
-      url = "github:hercules-ci/flake-parts/ea2630b7470978622c7689a1ff75d2b389175399";
+      url = "github:hercules-ci/flake-parts/63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
     sops-nix = {
-      url = "github:Mic92/sops-nix/11e5885d241743ff0193465d533b20e754bc3ce0";
+      url = "github:Mic92/sops-nix/c60841d57ffe90c58b845298e873b63cca15afdd";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-darwin = {
-      url = "github:nix-darwin/nix-darwin/ff0e21a414d4547183396da1b44a66f2577b65e9";
+      url = "github:nix-darwin/nix-darwin/0f13334274c6c670d300fbe7d1fef7d806e43465";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     import-tree.url = "github:vic/import-tree/eb1b52eaecc57f7c136d07ae8a93e724dfecac46";
